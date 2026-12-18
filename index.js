@@ -1,7 +1,7 @@
 const express = require('express');
 const path = require('path');
 const dotenv = require('dotenv');
-const { createClient } = require('@supabase/supabase-js');
+const {createClient} = require('@supabase/supabase-js');
 
 dotenv.config({ quiet: true });
 
@@ -18,8 +18,8 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Initialize Supabase client (created on first use so the site still starts without keys)
 let supabase = null;
 function getSupabase() {
-  if (!supabase && process.env.SUPABASE_URL && process.env.SUPABASE_KEY) {
-    supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY);
+  if (!supabase && process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY) {
+    supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY);
   }
   return supabase;
 }
