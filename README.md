@@ -20,7 +20,7 @@ Future developers: see the [Developer Manual](#developer-manual) below (also sav
 - **Filter Options**: Narrow down results using category and cuisine dropdowns and dietary filters (vegetarian, vegan, gluten-free, dairy-free, nut-free). Dietary tags are estimated from ingredient names, so check the ingredient list if you have allergies.
 - **Visual Meal Grid**: Displays matching recipe cards with thumbnails, titles, and concise tags.
 - **Interactive Detail Popup**: Click any recipe card to open a popup window containing full ingredient lists and step-by-step instructions. Click the X in the top-right corner of the popup to close it.
-- **Saved Recipe Collection**: Save favorite recipes to a persistent sidebar collection backed by a database for easy retrieval, with a chart of your saved recipes by cuisine.
+- **Saved Recipe Collection**: Save favorite recipes to a persistent sidebar collection backed by a database for easy retrieval.
 - **Featured Recipe Slider**: The Home page shows a slider of featured recipes. Select one to search for it in the Finder.
 - **About & Help Pages**: Project background and mission, plus a Help page with step-by-step instructions for searching, filtering, the recipe popup, and saved recipes.
 
@@ -53,7 +53,7 @@ npm install
 | `@supabase/supabase-js` | The back end's connection to the Supabase database |
 | `dotenv` | Reads `SUPABASE_URL` and `SUPABASE_KEY` from the `.env` file |
 
-The front end uses two JavaScript libraries that load from the jsDelivr CDN, so there is nothing to install for them: **Swiper** (the featured-recipe slider on the Home page) and **Chart.js** (the saved-by-cuisine chart on the Finder page).
+The front end uses one JavaScript library that loads from the jsDelivr CDN, so there is nothing to install for it: **Swiper** (the featured-recipe slider on the Home page).
 
 Next, set up the database ([section 3](#3-database-setup)) and create your `.env` file:
 ```
@@ -70,7 +70,7 @@ Then fill in `SUPABASE_URL` and `SUPABASE_KEY`. The `.env` file is ignored by Gi
 | `.env.example` | Template for the environment variables (copy to `.env`) |
 | `localsave.sql` | Creates the `recipes` and `saved_recipes` tables and their access policies |
 | `public/index.html`, `home.js` | Home page: search box and the Swiper slider of featured recipes |
-| `public/finder.html`, `webapp.js` | Finder page: search, filters, recipe popup, saved list and the Chart.js chart |
+| `public/finder.html`, `webapp.js` | Finder page: search, filters, recipe popup and saved list |
 | `public/about.html`, `public/help.html` | About Us and Help pages |
 | `public/styles.css` | Styling for every page (all colors in `rgb()`, all sizes in `px`) |
 | `public/profile.jpg` | Developer photo used on the About page |
@@ -82,7 +82,7 @@ Then fill in `SUPABASE_URL` and `SUPABASE_KEY`. The `.env` file is ignored by Gi
 3. **Render Results**: `webapp.js` shows the recipes as a thumbnail grid.
 4. **Inspect Recipe**: Clicking a card opens a popup with the ingredients and instructions.
 5. **Bookmark Dish**: Clicking **Save** sends `POST /api/saved` with only the recipe id. The server looks the recipe up again in TheMealDB and stores it in Supabase, so the browser can never write made-up recipe data.
-6. **View Collection**: The saved panel calls `GET /api/saved`, and the chart counts the saved recipes by cuisine.
+6. **View Collection**: The saved panel calls `GET /api/saved` and lists the saved recipes..
 
 The browser never talks to TheMealDB or Supabase directly (only the thumbnail images load from TheMealDB's image host). Every data request goes to `/api/...` on our server.
 
@@ -198,8 +198,8 @@ Use a desktop browser and a phone-width window (about 400 px wide).
 | 4 | Open **Filters** and pick a category, a cuisine and a dietary box | The grid narrows, and **Clear filters** resets it |
 | 5 | Click a recipe card | The popup opens with tags, the image, numbered instructions and the ingredients |
 | 6 | Click the X, click outside the popup, press Esc | The popup closes each time |
-| 7 | Click **Save**, then reload | The recipe stays in the saved panel, the count badge updates and the chart appears |
-| 8 | Open a saved recipe and click **Remove from saved** | It leaves the list and the chart updates |
+| 7 | Click **Save**, then reload | The recipe stays in the saved panel, and the count badge updates |
+| 8 | Open a saved recipe and click **Remove from saved** | It leaves the list |
 | 9 | Check the Supabase **Table Editor** after saving | One row appears in `recipes` and one in `saved_recipes` |
 | 10 | Open the About Us and Help pages | Each page loads and its nav link is highlighted |
 | 11 | Narrow the window below 900 px and then 560 px | The saved panel becomes a drawer, then the grid becomes 2 columns with a floating Saved button |

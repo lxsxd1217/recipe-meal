@@ -40,51 +40,7 @@ const showNote = (text) => {
     document.getElementById('storeNote').textContent = text;
 };
 
-// chart of saved recipes by cuisine (Chart.js)
-const CHART_COLORS = [
-    'rgb(30, 58, 138)',
-    'rgb(77, 127, 255)',
-    'rgb(15, 23, 42)',
-    'rgb(130, 160, 220)',
-    'rgb(60, 90, 170)',
-    'rgb(190, 205, 235)',
-];
-let cuisineChart = null;
-function drawCuisineChart() {
-    const counts = {};
-    savedRecipes.forEach((recipe) => {
-        const cuisine =
-            recipe.area && recipe.area !== 'Unknown' ? recipe.area : 'Other';
-        counts[cuisine] = (counts[cuisine] || 0) + 1;
-    });
-    const labels = Object.keys(counts);
-    document.getElementById('chartBox').hidden = !labels.length || !window.Chart;
-    if (cuisineChart) cuisineChart.destroy();
-    if (!labels.length || !window.Chart) return;
-    cuisineChart = new Chart(document.getElementById('cuisineChart'), {
-        type: 'doughnut',
-        data: {
-            labels,
-            datasets: [
-                {
-                    data: Object.values(counts),
-                    backgroundColor: labels.map(
-                        (_, i) => CHART_COLORS[i % CHART_COLORS.length],
-                    ),
-                    borderColor: 'rgb(241, 238, 226)',
-                    borderWidth: 2,
-                },
-            ],
-        },
-        options: {
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
-            },
-        },
-    });
-}
-
+// saved recipe
 async function loadSavedRecipes() {
     try {
         savedRecipes = await savedStore.list();
@@ -134,7 +90,6 @@ async function loadSavedRecipes() {
             ),
         ),
     );
-    drawCuisineChart();
 }
 
 // search

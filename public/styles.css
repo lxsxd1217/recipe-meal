@@ -752,14 +752,3 @@ h2.center {
 .slide-card:focus-visible {
     outline: 3px solid var(--focus);
 }
-
-/* ---- saved recipes chart (Chart.js, library 2) ---- */
-.chart-box h3 {
-    margin: 19.2px 0px 4px;
-    font-size: 14.4px;
-    text-align: center;
-}
-.chart-wrap {
-    position: relative;
-    height: 210px;
-}

@@ -89,21 +89,12 @@
                 <div class="pbody">
                     <ol id="savedList"></ol>
                     <p id="savedEmpty">Nothing saved yet. Open a recipe and choose Save.</p>
-                    <!-- JavaScript library 2 (Chart.js): saved recipes by cuisine -->
-                    <div id="chartBox" class="chart-box" hidden>
-                        <h3>Saved by cuisine</h3>
-                        <div class="chart-wrap">
-                            <canvas id="cuisineChart" role="img" aria-label="Doughnut chart of saved recipes by cuisine"></canvas>
-                        </div>
-                    </div>
                     <p id="storeNote" class="note" role="status" aria-live="polite"></p>
                 </div>
             </aside>
         </div>
         <!-- interactive popup window of the recipe -->
         <dialog id="popup" aria-labelledby="popupTitle"></dialog>
-        <!-- JavaScript library 2 (Chart.js) -->
-        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js"></script>
         <script src="webapp.js"></script>
     </body>
 </html>
