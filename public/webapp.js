@@ -1,7 +1,21 @@
-const API = 'https://www.themealdb.com/api/json/v1/1/';
-const cache = new Map();
-const api = async (path) =>
-    (await (await fetch(API + path)).json()).meals || [];
+// every request goes to our own back end (index.js), never straight to TheMealDB or Supabase
+const API = '/api';
+// there is no login, so each browser gets a random id that is sent with the saved-recipe requests
+const clientId =
+    localStorage.cid || (localStorage.cid = crypto.randomUUID());
+const api = async (path, options = {}) => {
+    console.log(`Attempting to call ${options.method || 'GET'} ${API + path}`);
+    const response = await fetch(API + path, {
+        ...options,
+        headers: {
+            'Content-Type': 'application/json',
+            'x-client-id': clientId,
+            ...options.headers,
+        },
+    });
+    if (!response.ok) throw new Error(`${response.status} ${path}`);
+    return response.status === 204 ? null : response.json();
+};
 
 // help build HTML element
 function buildElement(tagName, attributes = {}, ...children) {
@@ -14,132 +28,71 @@ function buildElement(tagName, attributes = {}, ...children) {
     return element;
 }
 
-// recipe data
-function formatMeal(meal) {
-    const ingredients = [];
-    for (let i = 1; i <= 20; i++) {
-        const name = (meal['strIngredient' + i] || '').trim();
-        if (name)
-            ingredients.push({
-                name,
-                measure: (meal['strMeasure' + i] || '').trim(),
-            });
-    }
-    return {
-        id: meal.idMeal,
-        name: meal.strMeal,
-        thumb: meal.strMealThumb,
-        category: meal.strCategory,
-        area: meal.strArea,
-        steps: (meal.strInstructions || '')
-            .split(/\r?\n+/)
-            .map((line) => line.trim())
-            .filter((line) => line && !/^step \d+$/i.test(line)),
-        ingredients,
-        youtube: meal.strYoutube,
-        source: meal.strSource,
-    };
-}
-async function loadMealDetails(meal) {
-    if (cache.has(meal.idMeal)) return cache.get(meal.idMeal);
-    const fullMeal = meal.strCategory
-        ? meal
-        : (await api('lookup.php?i=' + meal.idMeal))[0];
-    const recipe = fullMeal && formatMeal(fullMeal);
-    cache.set(meal.idMeal, recipe);
-    return recipe;
-}
-
-// dietary restriction
-const DIET_WORDS = {
-    meat: /chicken|beef|pork|lamb|mutton|bacon|\bham\b|sausage|turkey|duck|veal|gammon|prosciutto|chorizo|goat|steak|mince|salami|pancetta/i,
-    fish: /salmon|tuna|\bcod\b|prawn|shrimp|fish|anchov|mackerel|squid|crab|mussel|clam|haddock|oyster|sardine|herring|scallop|lobster/i,
-    dairy: /milk|cheese|butter|cream|yogh?urt|ghee|parmesan|mozzarella|feta|cheddar/i,
-    animal: /\begg|honey|gelatin/i,
-    gluten: /flour|bread|pasta|noodle|spaghetti|couscous|soy sauce|biscuit|pastry|tortilla|bulgur|macaroni|lasagne|pita|panko|barley|beer/i,
-    nuts: /almond|peanut|walnut|cashew|pecan|hazelnut|pistachio|\bnuts?\b/i,
-};
-function getDiets(recipe) {
-    const hasWord = (pattern) =>
-        recipe.ingredients.some((item) => pattern.test(item.name));
-    const vegetarian = !hasWord(DIET_WORDS.meat) && !hasWord(DIET_WORDS.fish);
-    const diets = [];
-    if (vegetarian) diets.push('vegetarian');
-    if (vegetarian && !hasWord(DIET_WORDS.dairy) && !hasWord(DIET_WORDS.animal))
-        diets.push('vegan');
-    if (!hasWord(DIET_WORDS.gluten)) diets.push('glutenfree');
-    if (!hasWord(DIET_WORDS.dairy)) diets.push('dairyfree');
-    if (!hasWord(DIET_WORDS.nuts)) diets.push('nutfree');
-    return diets;
-}
-
-// saved recipes
-const config = window.SUPABASE_CONFIG || {};
-const useDatabase = !!(config.url && config.key);
-const clientId = localStorage.cid || (localStorage.cid = crypto.randomUUID());
-const databaseRequest = (path, options = {}) =>
-    fetch(`${config.url}/rest/v1/${path}`, {
-        ...options,
-        headers: {
-            apikey: config.key,
-            ...(config.key.startsWith('sb_')
-                ? {}
-                : { Authorization: 'Bearer ' + config.key }),
-            'Content-Type': 'application/json',
-            ...options.headers,
-        },
-    });
-const getLocalSaved = () => JSON.parse(localStorage.saved || '[]');
+// saved recipes (kept in the database by the back end)
 const savedStore = {
-    async list() {
-        if (!useDatabase) return getLocalSaved();
-        const response = await databaseRequest(
-            `saved_recipes?select=recipes(recipe)&client_id=eq.${clientId}&order=saved_time.desc`,
-        );
-        return (await response.json()).map((row) => row.recipes.recipe);
-    },
-    async add(recipe) {
-        if (!useDatabase)
-            return (localStorage.saved = JSON.stringify([
-                recipe,
-                ...getLocalSaved().filter((item) => item.id !== recipe.id),
-            ]));
-        const ignoreDuplicates = { Prefer: 'resolution=ignore-duplicates' };
-        await databaseRequest('recipes?on_conflict=meal_id', {
-            method: 'POST',
-            headers: ignoreDuplicates, // add the dish once
-            body: JSON.stringify({
-                meal_id: +recipe.id,
-                meal_name: recipe.name,
-                thumbnail: recipe.thumb,
-                category: recipe.category,
-                cuisine: recipe.area,
-                recipe,
-            }),
-        });
-        await databaseRequest('saved_recipes?on_conflict=client_id,meal_id', {
-            method: 'POST',
-            headers: ignoreDuplicates, // then link it to this browser
-            body: JSON.stringify({ client_id: clientId, meal_id: +recipe.id }),
-        });
-    },
-    async remove(id) {
-        if (!useDatabase)
-            return (localStorage.saved = JSON.stringify(
-                getLocalSaved().filter((item) => item.id !== id),
-            ));
-        await databaseRequest(
-            `saved_recipes?client_id=eq.${clientId}&meal_id=eq.${id}`,
-            { method: 'DELETE' },
-        );
-    },
+    list: () => api('/saved'),
+    add: (recipe) =>
+        api('/saved', { method: 'POST', body: JSON.stringify({ id: recipe.id }) }),
+    remove: (id) => api('/saved/' + id, { method: 'DELETE' }),
 };
 let savedRecipes = [];
+const showNote = (text) => {
+    document.getElementById('storeNote').textContent = text;
+};
+
+// chart of saved recipes by cuisine (Chart.js)
+const CHART_COLORS = [
+    'rgb(30, 58, 138)',
+    'rgb(77, 127, 255)',
+    'rgb(15, 23, 42)',
+    'rgb(130, 160, 220)',
+    'rgb(60, 90, 170)',
+    'rgb(190, 205, 235)',
+];
+let cuisineChart = null;
+function drawCuisineChart() {
+    const counts = {};
+    savedRecipes.forEach((recipe) => {
+        const cuisine =
+            recipe.area && recipe.area !== 'Unknown' ? recipe.area : 'Other';
+        counts[cuisine] = (counts[cuisine] || 0) + 1;
+    });
+    const labels = Object.keys(counts);
+    document.getElementById('chartBox').hidden = !labels.length || !window.Chart;
+    if (cuisineChart) cuisineChart.destroy();
+    if (!labels.length || !window.Chart) return;
+    cuisineChart = new Chart(document.getElementById('cuisineChart'), {
+        type: 'doughnut',
+        data: {
+            labels,
+            datasets: [
+                {
+                    data: Object.values(counts),
+                    backgroundColor: labels.map(
+                        (_, i) => CHART_COLORS[i % CHART_COLORS.length],
+                    ),
+                    borderColor: 'rgb(241, 238, 226)',
+                    borderWidth: 2,
+                },
+            ],
+        },
+        options: {
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+            },
+        },
+    });
+}
+
 async function loadSavedRecipes() {
     try {
         savedRecipes = await savedStore.list();
-    } catch {
-        savedRecipes = getLocalSaved();
+        showNote('');
+    } catch (error) {
+        console.log(error);
+        savedRecipes = [];
+        showNote('Couldn’t load your saved recipes. Check your connection and reload.');
     }
     document.getElementById('savedCount').textContent = savedRecipes.length;
     document.getElementById('savedEmpty').hidden = savedRecipes.length > 0;
@@ -157,11 +110,7 @@ async function loadSavedRecipes() {
                         {},
                         recipe.name,
                         recipe.category
-                            ? buildElement(
-                                  'small',
-                                  { className: 'tag' },
-                                  recipe.category,
-                              )
+                            ? buildElement('small', { className: 'tag' }, recipe.category)
                             : null,
                     ),
                 ),
@@ -171,7 +120,12 @@ async function loadSavedRecipes() {
                         className: 'rm',
                         ariaLabel: 'Remove ' + recipe.name,
                         onclick: async () => {
-                            await savedStore.remove(recipe.id);
+                            try {
+                                await savedStore.remove(recipe.id);
+                            } catch (error) {
+                                console.log(error);
+                                showNote('Couldn’t remove that recipe. Try again.');
+                            }
                             loadSavedRecipes();
                         },
                     },
@@ -180,68 +134,34 @@ async function loadSavedRecipes() {
             ),
         ),
     );
+    drawCuisineChart();
 }
 
 // search
-const filterMeals = async (filterType, value) =>
-    api(`filter.php?${filterType}=${encodeURIComponent(value)}`);
-async function getBaseResults() {
-    const query = document.getElementById('q').value.trim(),
-        mode = document.getElementById('mode').value,
-        category = document.getElementById('cat').value,
-        area = document.getElementById('area').value;
-    if (query && mode === 'name')
-        return api('search.php?s=' + encodeURIComponent(query));
-    if (query && mode === 'cuisine') return filterMeals('a', query);
-    if (query) {
-        // ingredient(s): intersect results for each comma-separated term
-        const resultLists = await Promise.all(
-            query
-                .split(',')
-                .map((term) => term.trim().replace(/\s+/g, '_'))
-                .filter(Boolean)
-                .map((term) => filterMeals('i', term)),
-        );
-        return resultLists.reduce((first, second) =>
-            first.filter((meal) =>
-                second.some((other) => other.idMeal === meal.idMeal),
-            ),
-        );
-    }
-    if (area) return filterMeals('a', area);
-    if (category) return filterMeals('c', category);
-    return api(
-        'search.php?f=' + 'abcdefghijklmnoprst'[Math.floor(Math.random() * 19)],
-    ); // featured picks
-}
 async function searchRecipes() {
     const status = document.getElementById('status'),
         grid = document.getElementById('grid');
-    const category = document.getElementById('cat').value,
-        area = document.getElementById('area').value;
-    const requiredDiets = [
-        ...document.querySelectorAll('#filters input:checked'),
-    ].map((input) => input.value);
+    const params = new URLSearchParams({
+        q: document.getElementById('q').value.trim(),
+        mode: document.getElementById('mode').value,
+        category: document.getElementById('cat').value,
+        area: document.getElementById('area').value,
+        diets: [...document.querySelectorAll('#filters input:checked')]
+            .map((input) => input.value)
+            .join(','),
+    });
     status.textContent = 'Searching…';
     grid.replaceChildren();
     try {
-        const baseResults = await getBaseResults();
-        let recipes = (
-            await Promise.all(baseResults.slice(0, 36).map(loadMealDetails))
-        ).filter(Boolean);
-        recipes = recipes.filter(
-            (recipe) =>
-                (!category || recipe.category === category) &&
-                (!area || recipe.area === area) &&
-                requiredDiets.every((diet) => getDiets(recipe).includes(diet)),
-        );
+        const recipes = await api('/recipes?' + params);
         status.textContent = recipes.length
             ? `${recipes.length} recipe${recipes.length > 1 ? 's' : ''} found`
             : 'No matches. Try a different ingredient, or clear some filters.';
         grid.replaceChildren(...recipes.map(makeCard));
-    } catch {
+    } catch (error) {
+        console.log(error);
         status.textContent =
-            'Couldn’t reach TheMealDB. Check your connection and search again.';
+            'Couldn’t load recipes. Check your connection and search again.';
     }
 }
 // only real values become tags, so a recipe with one tag shows one tag (no empty pill).
@@ -265,14 +185,12 @@ const makeCard = (recipe) => {
             'div',
             { className: 'cap' },
             buildElement('h3', {}, recipe.name),
-            tags.length
-                ? buildElement('div', { className: 'tags' }, ...tags)
-                : null,
+            tags.length ? buildElement('div', { className: 'tags' }, ...tags) : null,
         ),
     );
 };
 
-// pop-up window
+// popup
 // section title is a short line that ends with ":" and is written in Title Case, like "Cook the Meat:".
 // ordinary instruction that ends with a colon, like "Soak for twenty-four hours:", stays a normal numbered step.
 // titles are shown as sub-headings and the numbering carries on after them (1, 2, then 3, 4 ...).
@@ -434,7 +352,13 @@ function openPopup(recipe) {
     );
     saveButton.onclick = async () => {
         saveButton.disabled = true;
-        await (isSaved ? savedStore.remove(recipe.id) : savedStore.add(recipe));
+        try {
+            await (isSaved ? savedStore.remove(recipe.id) : savedStore.add(recipe));
+            showNote('');
+        } catch (error) {
+            console.log(error);
+            showNote('Couldn’t update your saved recipes. Try again.');
+        }
         await loadSavedRecipes();
         openPopup(recipe);
     };
@@ -443,11 +367,7 @@ function openPopup(recipe) {
             ? buildElement(
                   'p',
                   {},
-                  buildElement(
-                      'a',
-                      { href, target: '_blank', rel: 'noopener' },
-                      text,
-                  ),
+                  buildElement('a', { href, target: '_blank', rel: 'noopener' }, text),
               )
             : null;
     popup.replaceChildren(
@@ -456,11 +376,7 @@ function openPopup(recipe) {
             { className: 'popup-body' },
             buildElement(
                 'button',
-                {
-                    className: 'x',
-                    ariaLabel: 'Close',
-                    onclick: () => popup.close(),
-                },
+                { className: 'x', ariaLabel: 'Close', onclick: () => popup.close() },
                 '×',
             ),
             buildElement(
@@ -488,11 +404,7 @@ function openPopup(recipe) {
                     'ul',
                     {},
                     ...recipe.ingredients.map((item) =>
-                        buildElement(
-                            'li',
-                            {},
-                            `${item.measure} ${item.name}`.trim(),
-                        ),
+                        buildElement('li', {}, `${item.measure} ${item.name}`.trim()),
                     ),
                 ),
                 makeLink(recipe.youtube, 'Watch video'),
@@ -506,21 +418,8 @@ function openPopup(recipe) {
 document.getElementById('popup').addEventListener('click', (event) => {
     if (event.target.id === 'popup') event.target.close();
 });
-// routing & wiring
-function showView() {
-    const view = location.hash.replace('#/', '') || 'home';
-    document.body.dataset.view = view;
-    document
-        .querySelectorAll('[data-view]')
-        .forEach((section) => (section.hidden = section.dataset.view !== view));
-    document
-        .querySelectorAll('[data-nav]')
-        .forEach((link) =>
-            link.dataset.nav === view
-                ? link.setAttribute('aria-current', 'page')
-                : link.removeAttribute('aria-current'),
-        );
-}
+
+// wiring
 document.getElementById('filterBtn').onclick = (event) => {
     const filters = document.getElementById('filters');
     filters.hidden = !filters.hidden;
@@ -532,9 +431,7 @@ document.getElementById('savedToggle').onclick = (event) => {
 };
 document.getElementById('savedClose').onclick = () => {
     document.getElementById('saved').classList.remove('open');
-    document
-        .getElementById('savedToggle')
-        .setAttribute('aria-expanded', 'false');
+    document.getElementById('savedToggle').setAttribute('aria-expanded', 'false');
     document.getElementById('savedToggle').focus();
 };
 document.getElementById('searchForm').onsubmit = (event) => {
@@ -543,42 +440,32 @@ document.getElementById('searchForm').onsubmit = (event) => {
 };
 document.getElementById('filters').addEventListener('change', searchRecipes);
 document.getElementById('clear').onclick = () => {
-    document.getElementById('cat').value = document.getElementById(
-        'area',
-    ).value = '';
+    document.getElementById('cat').value = document.getElementById('area').value =
+        '';
     document
         .querySelectorAll('#filters input')
         .forEach((input) => (input.checked = false));
     searchRecipes();
 };
-window.addEventListener('hashchange', showView);
 (async function init() {
-    showView();
+    // a search sent from the Home page arrives as finder.html?q=...&mode=...
+    const startParams = new URLSearchParams(location.search);
+    document.getElementById('q').value = startParams.get('q') || '';
+    if (['ingredient', 'cuisine', 'name'].includes(startParams.get('mode')))
+        document.getElementById('mode').value = startParams.get('mode');
     loadSavedRecipes();
-    document.getElementById('storeNote').textContent = useDatabase
-        ? 'Saved to your SQL database.'
-        : 'Saved in this browser only. Add your database details to config.js to use SQL.';
-    const [categories, areas] = await Promise.all([
-        api('list.php?c=list'),
-        api('list.php?a=list'),
-    ]).catch(() => [[], []]);
-    document
-        .getElementById('cat')
-        .append(
-            ...categories.map((item) =>
-                buildElement(
-                    'option',
-                    { value: item.strCategory },
-                    item.strCategory,
-                ),
-            ),
-        );
-    document
-        .getElementById('area')
-        .append(
-            ...areas.map((item) =>
-                buildElement('option', { value: item.strArea }, item.strArea),
-            ),
-        );
+    try {
+        const { categories, areas } = await api('/filters');
+        document
+            .getElementById('cat')
+            .append(
+                ...categories.map((item) => buildElement('option', { value: item }, item)),
+            );
+        document
+            .getElementById('area')
+            .append(...areas.map((item) => buildElement('option', { value: item }, item)));
+    } catch (error) {
+        console.log(error);
+    }
     searchRecipes();
 })();
