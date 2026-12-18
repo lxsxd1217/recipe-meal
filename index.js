@@ -15,7 +15,7 @@ const MEALDB_URL =
 app.use(express.json({ limit: '10kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Initialize Supabase client (created on first use so the site still starts without keys)
+// initialize Supabase client (created on first use so the site still starts without keys)
 let supabase = null;
 function getSupabase() {
   if (!supabase && process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY) {
@@ -24,8 +24,7 @@ function getSupabase() {
   return supabase;
 }
 
-/* ---------- TheMealDB helpers ---------- */
-
+// TheMealDB helpers
 const mealCache = new Map();
 
 async function fetchMeals(requestPath) {
@@ -77,8 +76,7 @@ async function loadMealDetails(meal) {
   return recipe;
 }
 
-/* ---------- dietary estimate (keyword match on ingredient names) ---------- */
-
+// dietary restriction
 const DIET_WORDS = {
   meat: /chicken|beef|pork|lamb|mutton|bacon|\bham\b|sausage|turkey|duck|veal|gammon|prosciutto|chorizo|goat|steak|mince|salami|pancetta/i,
   fish: /salmon|tuna|\bcod\b|prawn|shrimp|fish|anchov|mackerel|squid|crab|mussel|clam|haddock|oyster|sardine|herring|scallop|lobster/i,
@@ -103,8 +101,7 @@ function getDiets(recipe) {
   return diets;
 }
 
-/* ---------- request checks ---------- */
-
+// request checks
 // every browser creates its own random id (there is no login)
 function getClientId(req) {
   const clientId = req.get('x-client-id') || '';
@@ -116,16 +113,15 @@ function databaseOrError(res) {
   if (!client) {
     res.statusCode = 503;
     res.json({
-      message: 'The database is not set up yet. Add SUPABASE_URL and SUPABASE_KEY.',
+      message: 'The database is not set up yet. Add NEXT_PUBLIC_SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY.',
     });
   }
   return client;
 }
 
-/* ---------- API endpoints ---------- */
-
-// 1. EXTERNAL DATA: search recipes from TheMealDB
-//    GET /api/recipes?q=chicken,rice&mode=ingredient&category=&area=&diets=vegan,nutfree&limit=36
+// API endpoints
+// search recipes from TheMealDB
+// GET /api/recipes?q=chicken,rice&mode=ingredient&category=&area=&diets=vegan,nutfree&limit=36
 app.get('/api/recipes', async (req, res) => {
   console.log('Attempting to search recipes');
   console.log(`Query: ${JSON.stringify(req.query)}`);
@@ -225,8 +221,8 @@ app.get('/api/filters', async (req, res) => {
   }
 });
 
-// 2. DATABASE READ: list this browser's saved recipes, newest first
-//    GET /api/saved   (header: x-client-id)
+// list this browser's saved recipes, newest first
+// GET /api/saved   (header: x-client-id)
 app.get('/api/saved', async (req, res) => {
   console.log('Attempting to get saved recipes');
   const clientId = getClientId(req);
@@ -256,9 +252,9 @@ app.get('/api/saved', async (req, res) => {
   }
 });
 
-// 3. DATABASE WRITE: save a recipe for this browser
-//    POST /api/saved   body: { "id": "52772" }   (header: x-client-id)
-//    The back end looks the dish up in TheMealDB itself, so the browser cannot store made-up recipe data.
+// save a recipe for this browser
+// POST /api/saved   body: { "id": "52772" }   (header: x-client-id)
+// the back end looks the dish up in TheMealDB itself, so the browser cannot store made-up recipe data.
 app.post('/api/saved', async (req, res) => {
   console.log('Attempting to save a recipe');
   console.log(`Request: ${JSON.stringify(req.body)}`);
@@ -326,8 +322,8 @@ app.post('/api/saved', async (req, res) => {
   }
 });
 
-// 4. DATABASE DELETE: remove a saved recipe for this browser (the dish itself stays in `recipes`)
-//    DELETE /api/saved/52772   (header: x-client-id)
+// remove a saved recipe for this browser (the dish itself stays in `recipes`)
+// DELETE /api/saved/52772   (header: x-client-id)
 app.delete('/api/saved/:mealId', async (req, res) => {
   console.log('Attempting to remove a saved recipe');
   const clientId = getClientId(req);

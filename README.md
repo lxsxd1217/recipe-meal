@@ -51,7 +51,7 @@ npm install
 |---|---|
 | `express` | The web server and the API endpoints |
 | `@supabase/supabase-js` | The back end's connection to the Supabase database |
-| `dotenv` | Reads `SUPABASE_URL` and `SUPABASE_KEY` from the `.env` file |
+| `dotenv` | Reads `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from the `.env` file |
 
 The front end uses one JavaScript library that loads from the jsDelivr CDN, so there is nothing to install for it: **Swiper** (the featured-recipe slider on the Home page).
 
@@ -59,7 +59,7 @@ Next, set up the database ([section 3](#3-database-setup)) and create your `.env
 ```
 cp .env.example .env
 ```
-Then fill in `SUPABASE_URL` and `SUPABASE_KEY`. The `.env` file is ignored by Git. **Never commit it.**
+Then fill in `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. The `.env` file is ignored by Git. **Never commit it.**
 
 ### Project files
 | File | Purpose |
@@ -166,7 +166,9 @@ Open `http://localhost:3000`. (`npm start` runs `node index.js`. Set `PORT` in `
 | Framework Preset | **Other** (`vercel.json` already tells Vercel how to build) |
 | Root Directory | `./` (the folder that holds `index.js` and `package.json`) |
 | Build Command / Output Directory | Leave the defaults (empty) |
-| Environment Variables | `SUPABASE_URL` and `SUPABASE_KEY` (same values as `.env`) |
+| Environment Variables | `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (same values as `.env`) |
+
+Add the two variables yourself under **Settings > Environment Variables**, using exactly these names. If you connect Supabase with Vercel's Supabase integration instead, check that it created variables with these exact names, because `index.js` only reads these two.
 
 4. Click **Deploy**. Vercel gives you a URL such as `https://your-project.vercel.app`.
 5. Open the URL and check the Home page, the Finder page and a save/remove (see the checklist in section 5).
